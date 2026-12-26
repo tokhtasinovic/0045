@@ -261,4 +261,272 @@
           const ny = (y - rows / 2) / (rows / 2);
           const dist = Math.sqrt(nx * nx + ny * ny);
           const vig = Math.max(0, 1 - Math.pow(dist / 0.96, 2.5));
-          const finalLum = lum
+          const finalLum = lum * vig;
+
+          if (finalLum > 16) {
+            const rr = Math.min(255, Math.floor(finalLum * 1.28 + 20));
+            const gg = Math.min(255, Math.floor(finalLum * 0.68));
+            const bb = Math.min(255, Math.floor(finalLum * 0.98 + 18));
+            targets.push({
+              x: ox + x * cellW,
+              y: oy + y * cellH,
+              color: `rgb(${rr},${gg},${bb})`,
+              size: Math.max(4.6, cellW * 1.25),
+              alpha: Math.min(1, finalLum / 145)
+            });
+          }
+        }
+      }
+      return targets;
+    }
+
+    // 2. BUKET — qog'oz o'ram, kumush bantik, yumshoq pushti nur va 13 ta to'la gul
+    const FLOWERS = [
+      { x: -78, y: -92, r: 38, c1: '#ffe6f4', c2: '#e85da4', c3: '#6b1446' },
+      { x: -30, y: -120, r: 40, c1: '#fff0f8', c2: '#f06cb0', c3: '#73174c' },
+      { x: 24, y: -122, r: 41, c1: '#ffe8f5', c2: '#ec66aa', c3: '#73174c' },
+      { x: 74, y: -100, r: 38, c1: '#ffe6f4', c2: '#e0589c', c3: '#6b1446' },
+      { x: 98, y: -56, r: 36, c1: '#ffd9ee', c2: '#cf488c', c3: '#5a103b' },
+      { x: -98, y: -52, r: 36, c1: '#ffd9ee', c2: '#cf488c', c3: '#5a103b' },
+      { x: -58, y: -50, r: 39, c1: '#fff0f8', c2: '#ff7ec1', c3: '#7d1b53' },
+      { x: -12, y: -70, r: 42, c1: '#fff7fc', c2: '#ff85c4', c3: '#871f5a' },
+      { x: 40, y: -70, r: 42, c1: '#fff7fc', c2: '#ff80c1', c3: '#871f5a' },
+      { x: 76, y: -32, r: 35, c1: '#ffe3f2', c2: '#d95498', c3: '#611340' },
+      { x: -44, y: -14, r: 36, c1: '#ffe3f2', c2: '#de5b9e', c3: '#611340' },
+      { x: 4, y: -20, r: 40, c1: '#fff5fb', c2: '#ff8ac6', c3: '#851e58' },
+      { x: 48, y: -12, r: 36, c1: '#ffe3f2', c2: '#e05ea0', c3: '#611340' }
+    ];
+
+    function drawBouquetBackdrop() {
+      if (stage !== 2) return;
+      const cx = W / 2;
+      const cy = H * 0.39;
+      const s = Math.min(W / 370, H / 700, 1.12);
+      const fade = Math.min(1, (time - stageStart) / 60);
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+
+      // Orqa katta nur
+      const glow = ctx.createRadialGradient(0, -68, 25, 0, -58, 195);
+      glow.addColorStop(0, 'rgba(255, 95, 185, 0.45)');
+      glow.addColorStop(0.6, 'rgba(180, 45, 120, 0.16)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -62, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Qog'oz o'ram (hajmli soyalar bilan)
+      const wg = ctx.createLinearGradient(-115, -30, 115, 125);
+      wg.addColorStop(0, '#231b26');
+      wg.addColorStop(0.35, '#4b3b50');
+      wg.addColorStop(0.55, '#624e68');
+      wg.addColorStop(1, '#1d1520');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.moveTo(-116, -32);
+      ctx.lineTo(116, -32);
+      ctx.lineTo(28, 126);
+      ctx.lineTo(-28, 126);
+      ctx.closePath();
+      ctx.fill();
+
+      // Qog'oz o'ram ichki matn tekstura
+      ctx.save();
+      ctx.clip();
+      ctx.font = '6.2px "Courier New", monospace';
+      ctx.fillStyle = 'rgba(255, 228, 245, 0.58)';
+      for (let y = -28; y <= 128; y += 8) {
+        const line = baseText.repeat(6);
+        ctx.fillText(line, -125 + (y % 12), y);
+      }
+      ctx.restore();
+
+      // Gullarning yumshoq, to'la hajmli asosi
+      FLOWERS.forEach((f) => {
+        const g = ctx.createRadialGradient(f.x - 4, f.y - 4, 2, f.x, f.y, f.r);
+        g.addColorStop(0, f.c1);
+        g.addColorStop(0.45, f.c2);
+        g.addColorStop(1, f.c3);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Kumush-oq bantik
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.translate(dir * 27, 126);
+        ctx.rotate(dir * -0.32);
+        const lg = ctx.createLinearGradient(-32, 0, 32, 0);
+        lg.addColorStop(0, '#a69aab');
+        lg.addColorStop(0.5, '#eae2ed');
+        lg.addColorStop(1, '#9e91a3');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      // Lenta uchlari
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.translate(dir * 16, 156);
+        ctx.rotate(dir * 0.42);
+        ctx.fillStyle = '#c8bdce';
+        ctx.fillRect(-10, -24, 20, 48);
+        ctx.restore();
+      });
+      ctx.fillStyle = '#ebe4ee';
+      ctx.beginPath();
+      ctx.roundRect(-12, 115, 24, 22, 6);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function buildBouquetTargets() {
+      const targets = [];
+      const cx = W / 2;
+      const cy = H * 0.39;
+      const s = Math.min(W / 370, H / 700, 1.12);
+
+      // 13 ta gul ustidagi zich spiral harflar
+      FLOWERS.forEach((f, fi) => {
+        const turns = 4.6;
+        const pts = 96;
+        for (let i = 0; i < pts; i++) {
+          const p = i / pts;
+          const ang = p * turns * Math.PI * 2 + fi * 0.9;
+          const rr = p * (f.r - 1.5) * s;
+          targets.push({
+            x: cx + f.x * s + Math.cos(ang) * rr,
+            y: cy + f.y * s + Math.sin(ang) * rr,
+            color: p < 0.32 ? '#ffffff' : (p < 0.72 ? '#ffd1ea' : '#ff85c4'),
+            size: 6.2 + (1 - p) * 1.4,
+            alpha: 0.92
+          });
+        }
+      });
+
+      // Miltillovchi yulduzchalar
+      for (let i = 0; i < 28; i++) {
+        targets.push({
+          x: cx + (Math.random() - 0.5) * 290 * s,
+          y: cy - (55 + Math.random() * 155) * s,
+          color: '#fff4fb',
+          size: 8.5,
+          alpha: 0.9
+        });
+      }
+      return targets;
+    }
+
+    function drawBirka() {
+      if (stage !== 2) return;
+      const cx = W / 2;
+      const cy = H * 0.39;
+      const s = Math.min(W / 370, H / 700, 1.12);
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (time - stageStart) / 60);
+      ctx.translate(cx + 24 * s, cy + 150 * s);
+      ctx.rotate(0.2);
+      ctx.fillStyle = '#141016';
+      ctx.strokeStyle = 'rgba(255, 225, 242, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-42 * s, -16 * s, 84 * s, 34 * s, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = `italic ${20 * s}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(CONFIG.ISM, 0, 1);
+      ctx.restore();
+    }
+
+    function startSequence() {
+      stage = 0;
+      stageStart = time;
+      particles = [];
+      btnFace.classList.remove('active');
+      btnBouquet.classList.remove('active');
+      canvas.classList.remove('zoomed');
+      btnZoom.classList.remove('active');
+
+      typeCode([
+        `// Gulnoma: kod portret`,
+        `const kimga = "${CONFIG.ISM}";`,
+        `const tilak = "${CONFIG.XAT}";`,
+        `function yuz(rasm, vaqt) { ... }`
+      ], () => {
+        goFace();
+      });
+    }
+
+    function goFace() {
+      stage = 1;
+      stageStart = time;
+      btnFace.classList.add('active');
+      btnBouquet.classList.remove('active');
+      applyTargets(buildFaceTargets(), true);
+      typeCode([
+        `const portret = yuz(rasm(kimga), 0);`,
+        `kut(portret, "bir qarash");`
+      ], () => {
+        setTimeout(() => {
+          if (stage === 1) goBouquet();
+        }, 2800);
+      });
+    }
+
+    function goBouquet() {
+      stage = 2;
+      stageStart = time;
+      btnBouquet.classList.add('active');
+      btnFace.classList.remove('active');
+      applyTargets(buildBouquetTargets(), false);
+      typeCode([
+        `ora(harflar, "qog'oz");`,
+        `bogla("lenta");`,
+        `yozuv(kimga);`,
+        `yubor(guldasta, kimga);`
+      ]);
+    }
+
+    function animate() {
+      time++;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(18, 5, 14, 0.36)';
+      ctx.fillRect(0, 0, W, H);
+
+      drawBouquetBackdrop();
+
+      for (let i = 0; i < particles.length; i++) {
+        particles[i].update();
+        particles[i].draw();
+      }
+
+      drawBirka();
+      requestAnimationFrame(animate);
+    }
+
+    btnFace.onclick = goFace;
+    btnBouquet.onclick = goBouquet;
+    btnZoom.onclick = () => {
+      canvas.classList.toggle('zoomed');
+      btnZoom.classList.toggle('active');
+    };
+    btnReplay.onclick = startSequence;
+
+    startSequence();
+    animate();
+  </script>
+</body>
+</html>
