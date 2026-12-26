@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Odi — Yarashamizmi? 💜</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0d10;
+      color: #e6e9ef;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const SOZLAMALAR = {
+      ISM: "Odi",
+      XAT: "Yarashamizmi ? 💜",
+      RASM: "odina.jpg",
+      RASM_BURISH: 90 // kodning o'zi rasmni avtomatik to'g'rilab oladi
+    };
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    let W, H;
+    let particles = [];
+    let stage = 0; // 0: yozish, 1: yuz, 2: lolali buket
+    let stageTimer = 0;
+    let uploadedImg = null;
+    const textStream = (SOZLAMALAR.ISM + ' ' + SOZLAMALAR.XAT).replace(/\s+/g, ' ').trim();
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const img = new Image();
+    img.onload = () => { uploadedImg = img; };
+    img.src = SOZLAMALAR.RASM;
+
+    class Particle {
+      constructor(ch, x, y) {
+        this.ch = ch;
+        this.x = x;
+        this.y = y;
+        this.tx = x;
+        this.ty = y;
+        this.color = '#e6e9ef';
+        this.size = 11;
+        this.alpha = 1;
+        this.tAlpha = 1;
+        this.speed = 0.045 + Math.random() * 0.035;
+      }
+      update() {
+        this.x += (this.tx - this.x) * this.speed;
+        this.y += (this.ty - this.y) * this.speed;
+        this.alpha += (this.tAlpha - this.alpha) * 0.08;
+      }
+      draw() {
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.font = `${this.size}px "Courier New", monospace`;
+        ctx.fillText(this.ch, this.x, this.y);
+      }
+    }
+
+    // 1-bosqich: Ism ("Odi") va xat ("Yarashamizmi ? 💜") yoziladi
+    function buildTypingTargets() {
+      stage = 0;
+      stageTimer = 0;
+      particles = [];
+
+      const cx = W / 2;
+      const cy = H / 2 - 20;
+      const name = SOZLAMALAR.ISM;
+      const msg = SOZLAMALAR.XAT;
+
+      const nameSpacing = 42;
+      const nameStartX = cx - (name.length * nameSpacing) / 2;
+      for (let i = 0; i < name.length; i++) {
+        const p = new Particle(name[i], cx + (Math.random() - 0.5) * 300, cy + (Math.random() - 0.5) * 200);
+        p.tx = nameStartX + i * nameSpacing;
+        p.ty = cy - 42;
+        p.size = 42;
+        p.color = '#c77dff';
+        particles.push(p);
+      }
+
+      const charW = 14;
+      const startX = cx - (msg.length * charW) / 2;
+      for (let i = 0; i < msg.length; i++) {
+        const p = new Particle(msg[i], cx + (Math.random() - 0.5) * 400, cy + (Math.random() - 0.5) * 300);
+        p.tx = startX + i * charW;
+        p.ty = cy + 28;
+        p.size = 20;
+        p.color = '#f3e8ff';
+        particles.push(p);
+      }
+    }
+
+    // 2-bosqich: Harflar uchib yuzni chizadi (rasm avtomatik to'g'rilanadi)
+    function buildFaceTargets() {
+      stage = 1;
+      stageTimer = 0;
+      const targets = [];
+      const size = Math.min(W, H) * 0.72;
+      const ox = (W - size) / 2;
+      const oy = (H - size) / 2;
+
+      if (uploadedImg) {
+        const off = document.createElement('canvas');
+        const grid = 76;
+        off.width = grid;
+        off.height = grid;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#000';
+        octx.fillRect(0, 0, grid, grid);
+
+        octx.save();
+        octx.translate(grid / 2, grid / 2);
+        octx.rotate((SOZLAMALAR.RASM_BURISH * Math.PI) / 180);
+
+        const scale = Math.max(grid / uploadedImg.width, grid / uploadedImg.height);
+        const dw = uploadedImg.width * scale;
+        const dh = uploadedImg.height * scale;
+        octx.drawImage(uploadedImg, -dw / 2, -dh / 2, dw, dh);
+        octx.restore();
+
+        const data = octx.getImageData(0, 0, grid, grid).data;
+        const step = size / grid;
+
+        for (let y = 0; y < grid; y++) {
+          for (let x = 0; x < grid; x++) {
+            const idx = (y * grid + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum > 40) {
+              targets.push({
+                x: ox + x * step,
+                y: oy + y * step,
+                color: `rgb(${Math.min(255, r + 30)},${Math.min(255, g + 30)},${Math.min(255, b + 35)})`,
+                size: Math.max(7, step * 1.15),
+                alpha: Math.min(1, lum / 195)
+              });
+            }
+          }
+        }
+      }
+      assignParticles(targets);
+    }
+
+    // 3-bosqich: Harflar lolali guldasta bo'lib ochiladi
+    function buildTulipBouquetTargets() {
+      stage = 2;
+      stageTimer = 0;
+      const targets = [];
+      const cx = W / 2;
+      const baseY = H * 0.78;
+
+      const tulips = [
+        { x: cx,       y: H * 0.30, angle: 0,     color: '#c77dff', s: 1.05 },
+        { x: cx - 72,  y: H * 0.36, angle: -0.28, color: '#ff758f', s: 0.95 },
+        { x: cx + 72,  y: H * 0.36, angle: 0.28,  color: '#9d4edd', s: 0.95 },
+        { x: cx - 125, y: H * 0.44, angle: -0.5,  color: '#ff8fab', s: 0.85 },
+        { x: cx + 125, y: H * 0.44, angle: 0.5,   color: '#e0aaff', s: 0.85 }
+      ];
+
+      tulips.forEach((t) => {
+        const steps = 42;
+        for (let i = 0; i <= steps; i++) {
+          const p = i / steps;
+          targets.push({
+            x: t.x + (cx - t.x) * p,
+            y: (t.y + 30 * t.s) + (baseY - (t.y + 30 * t.s)) * p,
+            color: '#2ecc71',
+            size: 11,
+            alpha: 0.88
+          });
+        }
+
+        const cos = Math.cos(t.angle);
+        const sin = Math.sin(t.angle);
+        const addPt = (lx, ly, col, sz = 11, al = 0.95) => {
+          const rx = lx * cos - ly * sin;
+          const ry = lx * sin + ly * cos;
+          targets.push({ x: t.x + rx * t.s, y: t.y + ry * t.s, color: col, size: sz, alpha: al });
+        };
+
+        for (let i = 0; i <= 1; i += 0.05) {
+          const y = 32 - i * 64;
+          const width = Math.sin(i * Math.PI * 0.85) * 28;
+          addPt(-width, y, t.color, 12, 0.98);
+          addPt(width, y, t.color, 12, 0.98);
+        }
+        for (let y = -28; y <= 28; y += 6) {
+          const i = (32 - y) / 64;
+          const maxW = Math.sin(i * Math.PI * 0.85) * 26;
+          for (let x = -maxW; x <= maxW; x += 6) {
+            if (y < -10 && (Math.abs(x) < 10 && Math.abs(x) > 4)) continue;
+            addPt(x, y, t.color, 10, 0.82);
+          }
+        }
+        for (let i = 0; i < 18; i++) {
+          const p = i / 18;
+          const lx = -Math.sin(p * Math.PI) * 24;
+          const ly = 55 + p * 70;
+          addPt(lx, ly, '#27ae60', 10, 0.8);
+          addPt(-lx, ly + 12, '#1e8449', 10, 0.75);
+        }
+      });
+
+      for (let i = -34; i <= 34; i += 4) {
+        targets.push({ x: cx + i, y: baseY - 34, color: '#f1c40f', size: 12, alpha: 0.95 });
+        targets.push({ x: cx + i, y: baseY - 26, color: '#f39c12', size: 11, alpha: 0.9 });
+      }
+
+      assignParticles(targets);
+    }
+
+    function assignParticles(targets) {
+      const letters = textStream.replace(/\s/g, '') || 'Odi';
+      while (particles.length < targets.length) {
+        const ch = letters[particles.length % letters.length];
+        particles.push(new Particle(ch, W / 2 + (Math.random() - 0.5) * 200, H / 2 + (Math.random() - 0.5) * 200));
+      }
+      for (let i = 0; i < particles.length; i++) {
+        if (i < targets.length) {
+          const t = targets[i];
+          particles[i].tx = t.x;
+          particles[i].ty = t.y;
+          particles[i].color = t.color;
+          particles[i].size = t.size;
+          particles[i].tAlpha = t.alpha;
+        } else {
+          particles[i].tAlpha = 0;
+        }
+      }
+    }
+
+    function animate() {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(11, 13, 16, 0.35)';
+      ctx.fillRect(0, 0, W, H);
+
+      for (const p of particles) {
+        p.update();
+        p.draw();
+      }
+
+      stageTimer++;
+      if (stage === 0 && stageTimer > 220) {
+        buildFaceTargets();
+      } else if (stage === 1 && stageTimer > 300) {
+        buildTulipBouquetTargets();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    buildTypingTargets();
+    animate();
+  </script>
+</body>
+</html>
